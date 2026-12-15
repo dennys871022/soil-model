@@ -155,7 +155,21 @@ if(!S.mig6){S.mig6=1;if(S.base.claimFix===58.5)S.base.claimFix=41.5}
 if(!S.mig3){S.mig3=1;S.base.head=12;S.base.unload=12;}
 if(!S.mig2){S.mig2=1;S.vars.forEach(v=>{if(v.type==='fleetadd'&&/宜蘭/.test(v.name))v.val=9;if(v.type==='sitestart'&&/居民/.test(v.name))v.on=true})}
 S.vars.forEach((v,i)=>{if(v.name==='港區平時壅塞（政策前就有）'&&v.type==='wait'&&+v.val===29)v.val=19;if(!v.id)v.id='v'+Date.now()+i;if(v.claim===undefined)v.claim=v.type==='stop'||v.type==='extra'});
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){};if(window.__SHARED_STATE__!==undefined&&window.parent!==window){clearTimeout(save._t);save._t=setTimeout(()=>{try{window.parent.postMessage({type:'soil-save',state:JSON.parse(JSON.stringify(S))},'*')}catch(e){}},800)}};
+
+// ===== 兩版共用設定（理論值＋對應變因）=====
+const CKEYS=['total','per','cap','fleet','start','lastdep','head','drive','queue','unload','portopen','portclose','claimFix','workdays'];
+const CMAP={stop91:/^9\/1 假日停收/,stop101:/^10\/1 週五六日停收/,pc1101:/^11\/1 港口 16:00/,ld1116:/^11\/16 15:00 前出場/,fp1101:/^11\/1–15 車號尾碼分流/,fp1116:/^11\/16 起車號尾碼分流/,yilan:/宜蘭/,protest:/居民/};
+const cFind=re=>S.vars.find(v=>re.test(v.name));
+function extractCommon(){const c={base:{},vars:{}};CKEYS.forEach(k=>{if(S.base[k]!==undefined)c.base[k]=S.base[k]});
+ for(const [k,re] of Object.entries(CMAP)){const v=cFind(re);if(v)c.vars[k]={on:!!v.on,val:v.val}}
+ c.q=getQ();return JSON.parse(JSON.stringify(c))}
+function applyCommon(c){if(!c)return;CKEYS.forEach(k=>{if(c.base&&c.base[k]!==undefined)S.base[k]=c.base[k]});
+ for(const [k,re] of Object.entries(CMAP)){const v=cFind(re),x=c.vars&&c.vars[k];if(v&&x){v.on=!!x.on;v.val=JSON.parse(JSON.stringify(x.val))}}
+ if(c.q)setQ(c.q)}
+function getQ(){const q=+S.base.queue||0,a=cFind(/^港區平時壅塞/),b=cFind(/^政策後排隊增加/);const pre=q+(a&&a.on?+a.val||0:0);return{pre,post:pre+(b&&b.on?+b.val||0:0),on:!!((a&&a.on)||(b&&b.on))}}
+function setQ(x){const q=+S.base.queue||0,a=cFind(/^港區平時壅塞/),b=cFind(/^政策後排隊增加/);if(a){a.val=Math.max(0,(+x.pre||0)-q);a.on=!!x.on}if(b){b.val=(+x.post||0)-(+x.pre||0);b.on=!!x.on}}
+try{if(window.__SHARED_COMMON__)applyCommon(window.__SHARED_COMMON__)}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){};if(window.__SHARED_STATE__!==undefined&&window.parent!==window){clearTimeout(save._t);save._t=setTimeout(()=>{try{window.parent.postMessage({type:'soil-save',state:JSON.parse(JSON.stringify(S)),common:extractCommon()},'*')}catch(e){}},800)}};
 const tm=s=>{const[h,m]=String(s).split(':').map(Number);return h*60+(m||0)};
 const hm=n=>{n=Math.round(n);return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

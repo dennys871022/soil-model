@@ -122,7 +122,7 @@ with st.sidebar:
                 st.error("編輯密碼錯誤")
     if st.button("重新載入雲端最新設定"):
         for k in list(st.session_state):
-            if k.startswith("init_"):
+            if k.startswith("init_") or k.startswith("saved_"):
                 del st.session_state[k]
         st.rerun()
     if _ws() is None:
@@ -135,9 +135,12 @@ def show(page_key, html):
         state, ts = load_state(page_key)
         st.session_state[f"init_{page_key}"] = (state, ts, datetime.now().timestamp())
     state, ts, k = st.session_state[f"init_{page_key}"]
+    if "init_common" not in st.session_state:
+        st.session_state["init_common"] = load_state("common")[0]
+    common = st.session_state["init_common"]
     info = st.empty()
     msg = f"雲端設定最後更新：{ts}" if ts else "雲端還沒有存過設定，目前顯示預設值。"
-    val = shared_page(html=html, state=state, ver=str(k), key=f"comp_{page_key}", height=2600,
+    val = shared_page(html=html, state=state, common=common, ver=str(k), key=f"comp_{page_key}", height=2600,
                       canSave=bool(st.session_state.get("editor")), default=None)
     if st.session_state.get("editor") and val and val.get("state") is not None:
         last = st.session_state.get(f"saved_{page_key}")
@@ -148,6 +151,13 @@ def show(page_key, html):
             if t:
                 st.session_state[f"saved_{page_key}"] = new
                 msg = f"已存到雲端：{t}"
+        # 理論值與對應變因同步到另一版
+        c = val.get("common")
+        if c is not None and json.dumps(c, sort_keys=True) != json.dumps(st.session_state.get("init_common"), sort_keys=True):
+            if save_state("common", c):
+                st.session_state["init_common"] = c
+                other = "calendar" if page_key == "trial" else "trial"
+                st.session_state.pop(f"init_{other}", None)
     info.caption(msg)
 
 

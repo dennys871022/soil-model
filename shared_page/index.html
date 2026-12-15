@@ -13,12 +13,12 @@ window.addEventListener('message',e=>{
     fit();
     if(args.ver!==loadedKey){
       loadedKey=args.ver;
-      const inj='<script>window.__SHARED_STATE__='+JSON.stringify(args.state===undefined?null:args.state).replace(/</g,'\\u003c')+';<\/script>';
+      const J=v=>JSON.stringify(v===undefined?null:v).replace(/</g,'\\u003c');const inj='<script>window.__SHARED_STATE__='+J(args.state)+';window.__SHARED_COMMON__='+J(args.common)+';<\/script>';
       const html=String(args.html||'');const i=html.indexOf('<head>');
       f.srcdoc=i>=0?html.slice(0,i+6)+inj+html.slice(i+6):inj+html;
     }
   }else if(m.type==='soil-save'&&e.source===f.contentWindow){
-    if(args.canSave)send('streamlit:setComponentValue',{value:{state:m.state,t:Date.now()},dataType:'json'});
+    if(args.canSave)send('streamlit:setComponentValue',{value:{state:m.state,common:m.common||null,t:Date.now()},dataType:'json'});
   }
 });
 send('streamlit:componentReady',{apiVersion:1});
