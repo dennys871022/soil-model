@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>出土變因試算</title>
+<meta name="claude:search" content="一個工地出土量的變因試算工具：設定理論基準（每天車次、派車台數、每趟循環時間），再勾選或調整停收日、收土時段、排隊、車輛分流等變因，右側數字、工期拆解與瀑布圖即時跟著變動。也算出依公文停收日可申請免計的工期，以及需向業主爭取的工期，並附單獨影響表與派車時刻表。">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 工地派車看板，務實、數字優先
+   IDEA: 左手調變因、右手儀表即時跳動的控制台
+   PICTURE: 右側固定的結果卡＋工期拆解條＋瀑布圖
+   COLOUR and TYPE: 柏油深灰、安全黃、土色；紅＝政策扣減、綠＝對策／可免計；Noto Sans TC
+   LAYOUT: 左欄緊湊變因清單可捲動，右欄結果固定不動；手機上方黏一條迷你結果列 */
+:root{color-scheme:light dark;--bg:light-dark(#f6f4ef,#141413);--card:light-dark(#fff,#1e1d1b);--ink:light-dark(#1d1c1a,#efece6);--mut:light-dark(#6b665e,#a7a299);--line:light-dark(#e3dfd6,#34322e);--y:#f2b705;--soil:light-dark(#8b5e34,#c99464);--red:light-dark(#c62828,#ff6b6b);--grn:light-dark(#1b7f3b,#4ade80);--gry:#8a857c;--dark:light-dark(#1d1c1a,#2a2926)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
+h1,h2{line-height:1.15;margin:0}
+button,input,select{font:inherit;color:inherit}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--y);outline-offset:1px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{background:#1d1c1a;color:#f6f4ef;padding:12px max(3vw,14px);border-bottom:5px solid var(--y);display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}
+.top h1{font-size:22px;font-weight:900}.top p{margin:0;color:#cfc9bd;font-size:13px}
+.mini{display:none;position:sticky;top:0;z-index:5;background:#1d1c1a;color:#f6f4ef;padding:8px 14px;gap:14px;font-size:13px;justify-content:space-between}
+.mini b{display:block;font-size:20px;color:var(--y);line-height:1.1}
+@media(max-width:980px){.mini{display:flex}}
+</style>
+<header class="top"><h1>每日出土量變因試算</h1><p>1 階開挖｜理論＝每天 50 車次、7 天都收｜左邊調變因，右邊即時變動</p></header>
+<div class="mini" id="mini"></div>
+<style>
+.app{display:grid;grid-template-columns:minmax(0,440px) minmax(0,1fr);gap:16px;padding:14px max(3vw,14px) 30px;max-width:1500px;margin:auto;align-items:start}
+@media(max-width:980px){.app{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.card h2{font-size:16px;margin-bottom:6px}
+.sub{font-size:12px;color:var(--mut);margin:0 0 8px}
+.btn{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:6px 12px;min-height:38px;cursor:pointer}
+.btn.pri{background:var(--y);border-color:var(--y);color:#1d1c1a;font-weight:700}
+.v{border-bottom:1px solid var(--line);padding:7px 0}
+.v.off .nm,.v.off .vb{opacity:.5}.v.drag{outline:2px dashed var(--y)}
+.vh{display:flex;gap:6px;align-items:center}
+.vh input[type=checkbox]{width:22px;height:22px;accent-color:#f2b705;flex:none}
+.nm{flex:1;border:0;background:none;font-weight:700;font-size:15px;padding:2px 0;border-bottom:1px dashed transparent}
+.nm:focus{border-bottom-color:var(--line)}
+.grip{cursor:grab;color:var(--mut);width:20px;text-align:center;flex:none;user-select:none}
+.eff{font-weight:700;white-space:nowrap;font-size:13px;min-width:62px;text-align:right}
+.more{border:0;background:none;width:34px;height:34px;cursor:pointer;color:var(--mut);font-size:18px;flex:none}
+.vb{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:4px 0 0 52px;font-size:13px}
+.vb input,.vb select{padding:4px 8px;border:1px solid var(--line);border-radius:7px;background:var(--bg);font-size:16px;min-height:34px}
+.vb input[type=number]{width:84px}
+.wd{display:flex;gap:3px}.wd label{display:flex;align-items:center;justify-content:center;width:30px;height:30px;border:1px solid var(--line);border-radius:7px;cursor:pointer;font-size:13px}
+.wd input{display:none}.wd label:has(input:checked){background:var(--y);color:#1d1c1a;border-color:var(--y);font-weight:900}
+.cl{display:flex;align-items:center;gap:4px;color:var(--grn)}.cl input{width:18px;height:18px;accent-color:#1b7f3b}
+.tag{font-size:11px;padding:1px 7px;border-radius:99px;color:#fff;flex:none}
+.t-政策{background:var(--red)}.t-非政策{background:var(--gry)}.t-對策{background:var(--grn)}.t-其他{background:var(--soil)}
+.adv{display:none;gap:6px;flex-wrap:wrap;margin:6px 0 0 52px}.v.open .adv{display:flex}
+.adv select{padding:4px 8px;border:1px solid var(--line);border-radius:7px;background:var(--bg);font-size:16px;min-height:34px}
+
+.wds{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:6px}.wds .chk{display:inline-flex;align-items:center;gap:4px;font-weight:600}
+details.card summary{cursor:pointer;font-weight:700;font-size:15px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;margin-top:8px}
+label.f{display:flex;flex-direction:column;font-size:12px;color:var(--mut)}
+label.f input{margin-top:2px;padding:5px 8px;border:1px solid var(--line);border-radius:7px;background:var(--bg);font-size:16px;min-height:36px}
+.cyc{margin-top:8px;font-size:13px;background:var(--bg);border-radius:8px;padding:6px 8px}
+</style>
+<main class="app">
+<section style="display:grid;gap:12px">
+<div class="card">
+<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:4px"><h2 style="margin:0;flex:1">變因</h2><button class="btn" id="noneAll">全部取消勾選</button><button class="btn" id="allOn">全部勾選</button></div><p class="sub">勾選＝生效，照順序疊加（拖曳 ⠿ 排序；⋯ 改類型、類別、刪除）。預設＝11/16 起現況。</p>
+<div id="vars"></div>
+<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button class="btn pri" id="add">＋ 新增變因</button><button class="btn" id="reset">恢復預設</button></div>
+</div>
+<details class="card"><summary>理論基準（最理想狀況）</summary>
+<div class="grid2" id="base"></div><div class="cyc" id="cyc"></div>
+</details>
+</section>
+<style>
+.live{position:sticky;top:0;max-height:100vh;overflow:auto;display:grid;gap:12px;padding-bottom:6px}
+@media(max-width:980px){.live{position:static;max-height:none}}
+.ks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+@media(max-width:600px){.ks{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.k{background:var(--dark);color:#f6f4ef;border-radius:10px;padding:9px 12px}
+.k b{display:block;font-size:clamp(22px,2.4vw,30px);font-weight:900;line-height:1.1;color:var(--y);white-space:nowrap;transition:color .3s}
+.k span{font-size:12px;color:#cfc9bd;display:block}.k i{font-style:normal;font-size:13px;font-weight:700}
+.dn{color:#ff8a80}.up{color:#86efac}
+.split{display:flex;height:34px;border-radius:8px;overflow:hidden;font-size:12px;font-weight:700;color:#fff}
+.split div{display:flex;align-items:center;justify-content:center;white-space:nowrap;overflow:hidden;transition:flex-grow .35s}
+.lg{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--mut);margin-top:6px}.lg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.tabs{display:flex;gap:6px;margin-bottom:8px}.tabs .btn{min-height:32px;padding:4px 10px;font-size:13px}
+.tabs button[aria-pressed=true]{background:var(--dark);color:#f6f4ef;border-color:var(--dark)}
+.wf{display:grid;gap:3px}
+.wr{display:grid;grid-template-columns:minmax(0,170px) minmax(0,1fr) 64px;gap:8px;align-items:center;font-size:13px}
+.wr .lb{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.trk{position:relative;height:20px;background:var(--bg);border-radius:4px}
+.bar{position:absolute;top:2px;bottom:2px;border-radius:3px;transition:left .3s,width .3s}
+.wr .val{text-align:right;font-weight:700;white-space:nowrap}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{padding:5px 6px;border-bottom:1px solid var(--line);text-align:left}
+th{font-size:12px;color:var(--mut);font-weight:500}td.n,th.n{text-align:right;white-space:nowrap}
+.scroll{overflow-x:auto}
+.tt .d{display:inline-block;padding:1px 6px;margin:1px 2px;border-radius:5px;background:var(--bg);white-space:nowrap;font-variant-numeric:tabular-nums}.x{color:var(--mut)}
+</style>
+<section class="live">
+<div class="ks" id="res"></div>
+<div class="card"><h2>工期拆解</h2><div class="split" id="split"></div>
+<div class="lg"><span><i style="background:#1d1c1a"></i>理論工期</span><span><i style="background:var(--red)"></i>需向業主爭取（效率下降）</span><span><i style="background:var(--grn)"></i>依公文停收可免計</span></div></div>
+<div class="card"><div class="tabs"><button class="btn" id="tbT" aria-pressed="true">瀑布：每天車次</button><button class="btn" id="tbD" aria-pressed="false">瀑布：工期天數</button></div>
+<div class="wf" id="wf"></div></div>
+<details class="card"><summary>每個變因單獨的影響</summary>
+<div class="scroll" style="margin-top:8px"><table><thead><tr><th>變因</th><th class="n">每天車次</th><th class="n">車次變化</th><th class="n">工期變化</th><th class="n">可免計</th></tr></thead><tbody id="solo"></tbody></table></div>
+</details>
+<details class="card"><summary>派車時刻表</summary>
+<p class="sub" id="ttsub" style="margin-top:6px"></p>
+<div class="tabs"><button class="btn" id="ttA" aria-pressed="true">調整後</button><button class="btn" id="ttB" aria-pressed="false">理論值</button></div>
+<div class="scroll"><table class="tt"><thead><tr><th>車</th><th>出工地 ▸進管制站 → 回到工地</th><th class="n">趟</th></tr></thead><tbody id="tt"></tbody></table></div>
+</details>
+</section>
+</main>
+<script>
+{
+const KEY='soilModel.v1';let g0;
+const TYPES={stop:'① 停收星期',extra:'① 額外停收天數',portclose:'② 港口收土截止',lastdep:'② 工地最後出車',wait:'③ 每趟多等（分）',fleetpct:'④ 可用車輛（%）',fleetadd:'④ 可用車輛（＋台）',pct:'⑤ 直接打折（%）',sitestart:'⑥ 工地開工時間'};
+const UNIT={extra:'天',wait:'分',fleetpct:'%',fleetadd:'台',pct:'%'};
+const CATS=['政策','非政策','對策','其他'];
+const WD=['日','一','二','三','四','五','六'];
+const DEF_BASE={total:1500,per:12,cap:50,fleet:15,start:'07:00',lastdep:'17:00',head:12,drive:58,queue:30,unload:12,portopen:'07:00',portclose:'19:00',claimFix:41.5,workdays:[1,2,3,4,5,6,0]};
+const DEF_VARS=[
+ {name:'9/1 假日停收',type:'stop',val:[6,0],cat:'政策',on:true,claim:true},
+ {name:'10/1 週五六日停收',type:'stop',val:[5,6,0],cat:'政策',on:true,claim:true},
+ {name:'11月 收容調節停收',type:'stop',val:[5,6,0],cat:'政策',on:true,claim:true},
+ {name:'颱風、國定假日停收',type:'extra',val:2,cat:'其他',on:true,claim:true},
+ {name:'12/21–31 收容額滿暫停（歲修）',type:'extra',val:11,cat:'政策',on:true,claim:true},
+ {name:'11/1 港口 16:00 截止收土',type:'portclose',val:'16:00',cat:'政策',on:true},
+ {name:'11/16 15:00 前出場',type:'lastdep',val:'15:00',cat:'政策',on:true},
+ {name:'港區平時壅塞（政策前就有）',type:'wait',val:19,cat:'非政策',on:true},
+ {name:'政策後排隊增加',type:'wait',val:42,cat:'政策',on:true},
+ {name:'11/1–15 車號尾碼分流',type:'fleetpct',val:-25,cat:'政策',on:false},
+ {name:'11/16 起車號尾碼分流',type:'fleetpct',val:-33,cat:'政策',on:true},
+ {name:'宜蘭車隊進場（11/10 起）',type:'fleetadd',val:9,cat:'對策',on:true},
+ {name:'附近居民抗議 8:00 開工',type:'sitestart',val:'08:00',cat:'其他',on:true}];
+const clone=o=>JSON.parse(JSON.stringify(o));
+let S;
+try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){S=null}
+if(!S||!S.base||!S.vars)S={base:clone(DEF_BASE),vars:clone(DEF_VARS)};
+if(S.base.claimFix===undefined)S.base.claimFix=41.5;
+if(!S.mig5){S.mig5=1;if(S.base.claimFix===41.5)S.base.claimFix=58.5;if(!S.vars.some(v=>/額滿/.test(v.name))){const k=S.vars.findIndex(v=>/颱風/.test(v.name))+1||S.vars.length;S.vars.splice(k,0,{name:'12/21–31 收容額滿暫停（歲修）',type:'extra',val:11,cat:'政策',on:true,claim:true,id:'v'+Date.now()})}}
+if(!Array.isArray(S.base.workdays))S.base.workdays=[1,2,3,4,5,6,0];
+if(!S.mig6){S.mig6=1;if(S.base.claimFix===58.5)S.base.claimFix=41.5}
+if(!S.mig3){S.mig3=1;S.base.head=12;S.base.unload=12;}
+if(!S.mig2){S.mig2=1;S.vars.forEach(v=>{if(v.type==='fleetadd'&&/宜蘭/.test(v.name))v.val=9;if(v.type==='sitestart'&&/居民/.test(v.name))v.on=true})}
+S.vars.forEach((v,i)=>{if(v.name==='港區平時壅塞（政策前就有）'&&v.type==='wait'&&+v.val===29)v.val=19;if(!v.id)v.id='v'+Date.now()+i;if(v.claim===undefined)v.claim=v.type==='stop'||v.type==='extra'});
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const tm=s=>{const[h,m]=String(s).split(':').map(Number);return h*60+(m||0)};
+const hm=n=>{n=Math.round(n);return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const f1=n=>isFinite(n)?(Math.round(n*10)/10).toLocaleString('zh-TW',{maximumFractionDigits:1}):'—';
+const sg=n=>(n>=0?'+':'')+f1(n);
+
+function params(vars){
+ const b=S.base;const p={start:tm(b.start),lastdep:tm(b.lastdep),head:+b.head,drive:+b.drive,queue:+b.queue,unload:+b.unload,portopen:tm(b.portopen),portclose:tm(b.portclose),wait:0,mult:1,add:0,factor:1,stop:new Set(),extra:0,stopN:new Set(),extraN:0};
+ for(const v of vars){
+  if(v.type==='stop')(v.val||[]).forEach(d=>{p.stop.add(+d);if(!v.claim)p.stopN.add(+d)});
+  else if(v.type==='extra'){p.extra+=+v.val||0;if(!v.claim)p.extraN+=+v.val||0}
+  else if(v.type==='portclose')p.portclose=Math.min(p.portclose,tm(v.val));
+  else if(v.type==='lastdep')p.lastdep=Math.min(p.lastdep,tm(v.val));
+  else if(v.type==='wait')p.wait+=+v.val||0;
+  else if(v.type==='fleetpct')p.mult*=1+(+v.val||0)/100;
+  else if(v.type==='fleetadd')p.add+=+v.val||0;
+  else if(v.type==='pct')p.factor*=1+(+v.val||0)/100;
+  else if(v.type==='sitestart')p.start=Math.max(p.start,tm(v.val));
+ }
+ p.fleet=Math.max(0,Math.round(+b.fleet*p.mult)+p.add);
+ return p;
+}
+function simulate(p){
+ const trucks=Array.from({length:p.fleet},(_,i)=>({id:i+1,free:p.start,legs:[]}));
+ let last=-1e9,n=0;
+ while(trucks.length&&n<500){
+  const t=trucks.reduce((a,c)=>c.free<a.free?c:a);
+  const dep=Math.max(t.free,last+p.head,p.start);
+  if(dep>p.lastdep)break;
+  const gate=Math.max(dep+p.drive+p.queue+p.wait,p.portopen);
+  if(gate>p.portclose)break;
+  const back=gate+p.unload+p.drive;
+  t.legs.push([dep,back,gate]);t.free=back+p.head;last=dep;n++;
+ }
+ return{trips:n,trucks};
+}
+function evaluate(vars){
+ const b=S.base,p=params(vars),sim=simulate(p);
+ const trips=Math.min(+b.cap,sim.trips)*p.factor;
+ const wk=S.base.workdays||[0,1,2,3,4,5,6],off=[0,1,2,3,4,5,6].filter(d=>!wk.includes(d));
+ const open=7-new Set([...p.stop,...off]).size;
+ const W=trips>0?+b.total/trips:Infinity;
+ const days=open>0?W*7/open+p.extra:Infinity;
+ const openN=7-new Set([...p.stopN,...off]).size,daysN=openN>0?W*7/openN+p.extraN:Infinity;
+ return{p,sim,trips,raw:sim.trips,open,days,W,claim:days-daysN,daysN};
+}
+const BF=[{k:'total',l:'總出土量（車次）',t:'number'},{k:'per',l:'每車方量（m³）',t:'number'},{k:'cap',l:'計畫每天上限（車次）',t:'number'},{k:'fleet',l:'派車台數',t:'number'},{k:'start',l:'第一台出工地',t:'time'},{k:'lastdep',l:'最後一台出工地',t:'time'},{k:'head',l:'出車間隔＝裝一車（分）',t:'number'},{k:'drive',l:'單程行駛（分）',t:'number'},{k:'queue',l:'港區排隊（分）',t:'number'},{k:'unload',l:'進管制站→倒完土（分）',t:'number'},{k:'portopen',l:'港口開始收土',t:'time'},{k:'portclose',l:'港口結束收土（進站截止）',t:'time'}];
+function renderBase(){
+ const w=S.base.workdays||[];document.getElementById('base').innerHTML=`<div class="f" style="grid-column:1/-1">工地每週出土日（沒勾的那天工地不出土：不算收土日，也不算免計）<div class="wds">${[1,2,3,4,5,6,0].map(d=>`<label class="chk"><input type="checkbox" data-bwd="${d}" ${w.includes(d)?'checked':''}> ${'日一二三四五六'[d]}</label>`).join('')}</div></div>`+BF.map(f=>`<label class="f">${f.l}<input type="${f.t}" data-k="${f.k}" value="${esc(S.base[f.k])}" ${f.t==='number'?'min="0" step="1"':''}></label>`).join('');
+}
+function valInput(v){
+ if(v.type==='stop')return `<span class="wd">${[1,2,3,4,5,6,0].map(d=>`<label><input type="checkbox" data-wd="${d}" ${(v.val||[]).includes(d)?'checked':''}><span>${WD[d]}</span></label>`).join('')}</span>`;
+ if(['portclose','lastdep','sitestart'].includes(v.type))return `<input type="time" data-f="val" value="${esc(v.val)}" aria-label="時間">`;
+ return `<input type="number" data-f="val" step="1" value="${esc(v.val)}" aria-label="數值"><span>${UNIT[v.type]||''}</span>`;
+}
+function renderVars(){
+ document.getElementById('vars').innerHTML=S.vars.map((v,i)=>`<div class="v ${v.on?'':'off'} ${v.open?'open':''}" draggable="true" data-i="${i}">
+ <div class="vh"><span class="grip" aria-hidden="true">⠿</span><input type="checkbox" data-f="on" ${v.on?'checked':''} aria-label="生效">
+ <input class="nm" data-f="name" value="${esc(v.name)}" aria-label="變因名稱"><span class="tag t-${esc(v.cat)}">${esc(v.cat)}</span><span class="eff" data-eff="${i}"></span><button class="more" data-more aria-label="更多設定">⋯</button></div>
+ <div class="vb">${valInput(v)}${v.type==='stop'||v.type==='extra'?`<label class="cl"><input type="checkbox" data-f="claim" ${v.claim?'checked':''}>依公文免計</label>`:''}</div>
+ <div class="adv"><select data-f="type" aria-label="類型">${Object.entries(TYPES).map(([k,l])=>`<option value="${k}" ${k===v.type?'selected':''}>${l}</option>`).join('')}</select>
+ <select data-f="cat" aria-label="類別">${CATS.map(c=>`<option ${c===v.cat?'selected':''}>${c}</option>`).join('')}</select>
+ <button class="btn" data-mv="-1" aria-label="上移">↑</button><button class="btn" data-mv="1" aria-label="下移">↓</button><button class="btn" data-del>刪除</button></div></div>`).join('');
+}
+let mode='T',ttMode='A';
+function render(){
+ const b=S.base,base=evaluate([]),act=S.vars.filter(v=>v.on),cur=evaluate(act);
+ const cyc=+b.drive+ +b.queue+ +b.unload+ +b.drive+ +b.head;
+ document.getElementById('cyc').innerHTML=`每趟循環 <b>${hm(cyc)}</b>（去 ${b.drive}＋排隊 ${b.queue}＋倒土 ${b.unload}＋回 ${b.drive}＋裝土 ${b.head}）｜物理上限 <b>${base.raw}</b> 車次／天｜理論 <b>${f1(base.trips)}</b> 車次、<b>${f1(base.days)}</b> 天`;
+ const fx=b.claimFix,useFx=fx!==''&&fx!=null&&isFinite(+fx),claim=useFx?+fx:cur.claim;
+ const dT=(cur.trips/base.trips-1)*100,dD=cur.days-base.days,neg=Math.max(0,Math.round((dD-claim)*10)/10);
+ document.getElementById('res').innerHTML=`
+ <div class="k"><span>每天車次（理論 ${f1(base.trips)}）</span><b>${f1(cur.trips)}</b><i class="${dT<0?'dn':'up'}">${sg(dT)}%</i></div>
+ <div class="k"><span>每天出土量</span><b>${Math.round(cur.trips*b.per).toLocaleString()} m³</b><i class="x">理論 ${Math.round(base.trips*b.per).toLocaleString()} m³</i></div>
+ <div class="k"><span>1 階工期（理論 ${f1(base.days)} 天）</span><b>${f1(cur.days)} 天</b><i class="${dD>0?'dn':'up'}">${sg(dD)} 天</i></div>
+ <div class="k"><span>依公文停收可免計（只算有公文的，週日不計）</span><b style="color:#86efac"><input id="cfx" type="number" step="0.5" min="0" value="${useFx?esc(fx):''}" placeholder="${f1(cur.claim)}" aria-label="依公文免計天數" style="width:2.6em;font:inherit;color:inherit;background:transparent;border:0;border-bottom:2px dashed #86efac;padding:0"> 天</b><i class="x">${useFx?`手動輸入；清空改回自動（${f1(cur.claim)} 天）`:'自動推算；可直接改數字'}</i></div>
+ <div class="k"><span>需向業主爭取</span><b style="color:#ff8a80">${f1(neg)} 天</b><i class="x">延長 ${f1(dD)} − 免計 ${f1(claim)}</i></div>`;
+ const cfx=document.getElementById('cfx');cfx.onchange=()=>{S.base.claimFix=cfx.value===''?'':+cfx.value;render()};
+ document.getElementById('mini').innerHTML=`<div>每天車次<b>${f1(cur.trips)}</b></div><div>工期<b>${f1(cur.days)}天</b></div><div>免計<b style="color:#86efac">${f1(claim)}</b></div><div>需爭取<b style="color:#ff8a80">${f1(neg)}</b></div>`;
+ const tot=isFinite(cur.days)?Math.max(cur.days,base.days):base.days,th=Math.min(base.days,tot);
+ const seg=(v,c,t)=>`<div style="flex-grow:${Math.max(v,0)};background:${c}" title="${t}">${v/tot>0.08?t:''}</div>`;
+ document.getElementById('split').innerHTML=isFinite(cur.days)?seg(th,'#1d1c1a',`理論 ${f1(th)} 天`)+seg(neg,'var(--red)',`爭取 ${f1(neg)} 天`)+seg(Math.max(claim,0),'var(--grn)',`免計 ${f1(claim)} 天`):'<div style="flex-grow:1;background:var(--gry)">每天 0 車次，出不完</div>';
+ // waterfall
+ const steps=[{n:'理論值',v:base}];const acc=[];
+ for(const v of act){acc.push(v);steps.push({n:v.name,cat:v.cat,v:evaluate(acc)})}
+ const key=mode==='T'?'trips':'days',vals=steps.map(s=>isFinite(s.v[key])?s.v[key]:0);
+ const mx=Math.max(...vals,1)*1.05;
+ let rows=`<div class="wr"><span class="lb"><b>理論值</b></span><div class="trk"><div class="bar" style="left:0;width:${vals[0]/mx*100}%;background:var(--dark)"></div></div><span class="val">${f1(vals[0])}</span></div>`;
+ for(let i=1;i<steps.length;i++){
+  const a=vals[i-1],c=vals[i],lo=Math.min(a,c),d=c-a,good=mode==='T'?d>0:d<0;
+  const col=Math.abs(d)<1e-9?'var(--gry)':good?'var(--grn)':steps[i].cat==='非政策'?'var(--gry)':steps[i].cat==='其他'?'var(--soil)':'var(--red)';
+  rows+=`<div class="wr"><span class="lb" title="${esc(steps[i].n)}">${esc(steps[i].n)}</span><div class="trk"><div class="bar" style="left:${lo/mx*100}%;width:${Math.max(Math.abs(d)/mx*100,.4)}%;background:${col}"></div></div><span class="val" style="color:${col}">${sg(d)}</span></div>`;
+ }
+ const lv=vals[vals.length-1];
+ rows+=`<div class="wr"><span class="lb"><b>調整後</b></span><div class="trk"><div class="bar" style="left:0;width:${lv/mx*100}%;background:var(--y)"></div></div><span class="val">${f1(lv)}</span></div>`;
+ document.getElementById('wf').innerHTML=rows;
+ // effect labels in list (cumulative)
+ const accm=[];let prev=base;
+ S.vars.forEach((v,i)=>{const el=document.querySelector(`[data-eff="${i}"]`);if(!el)return;if(!v.on){el.textContent='';return}accm.push(v);const e=evaluate(accm);
+  const d=mode==='T'?e.trips-prev.trips:e.days-prev.days;el.textContent=sg(d)+(mode==='T'?' 車次':' 天');el.style.color=Math.abs(d)<1e-9?'var(--mut)':(mode==='T'?d>0:d<0)?'var(--grn)':'var(--red)';prev=e});
+ document.getElementById('solo').innerHTML=S.vars.map(v=>{const e=evaluate([v]),dt=e.trips-base.trips,dd=e.days-base.days;
+  return `<tr><td>${esc(v.name)}</td><td class="n">${f1(e.trips)}</td><td class="n" style="color:${dt<0?'var(--red)':dt>0?'var(--grn)':'inherit'}">${sg(dt)}（${sg(dt/base.trips*100)}%）</td><td class="n">${isFinite(dd)?sg(dd)+' 天':'—'}</td><td class="n">${e.claim>0.05?f1(e.claim)+' 天':'—'}</td></tr>`}).join('');
+ const T=ttMode==='A'?cur:base,used=T.sim.trucks.filter(t=>t.legs.length);
+ const first=T.sim.trucks[0]&&T.sim.trucks[0].legs[0],lastLeg=used.flatMap(t=>t.legs).sort((x,y)=>y[0]-x[0])[0];
+ document.getElementById('ttsub').textContent=`${T.p.fleet} 台車、${T.sim.trips} 車次${T.sim.trips>b.cap?`（計畫上限 ${b.cap}）`:''}；第一台 ${first?hm(first[0])+' 出工地、'+hm(first[1])+' 回到工地':'—'}；最後一台 ${lastLeg?hm(lastLeg[0])+' 出工地、'+hm(lastLeg[2])+' 進管制站':'—'}（港口 ${hm(T.p.portclose)} 前進站即可，倒土與回程可在之後）。`;
+ document.getElementById('tt').innerHTML=T.sim.trucks.map(t=>`<tr><td>${t.id}</td><td>${t.legs.length?t.legs.map(l=>`<span class="d">${hm(l[0])} <span class="x">▸${hm(l[2])} → ${hm(l[1])}</span></span>`).join(''):'<span class="x">沒跑到</span>'}</td><td class="n">${t.legs.length}</td></tr>`).join('');
+ save();
+}
+const all=()=>{renderBase();renderVars();render()};
+document.getElementById('base').addEventListener('change',e=>{if(e.target.dataset.bwd===undefined)return;const bx=document.getElementById('base');S.base.workdays=[...bx.querySelectorAll('[data-bwd]')].filter(x=>x.checked).map(x=>+x.dataset.bwd);if(!S.base.workdays.length){S.base.workdays=[+e.target.dataset.bwd];e.target.checked=true}render()});
+document.getElementById('base').addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;S.base[k]=e.target.type==='number'?+e.target.value:e.target.value;render()});
+const vbox=document.getElementById('vars');
+vbox.addEventListener('input',e=>{const box=e.target.closest('.v');if(!box)return;const v=S.vars[+box.dataset.i],f=e.target.dataset.f;
+ if(e.target.dataset.wd!==undefined){v.val=[...box.querySelectorAll('[data-wd]')].filter(x=>x.checked).map(x=>+x.dataset.wd);render();return}
+ if(f==='on'){v.on=e.target.checked;box.classList.toggle('off',!v.on);render();return}
+ if(f==='claim'){v.claim=e.target.checked;render();return}
+ if(f==='name'){v.name=e.target.value;render();return}
+ if(f==='val'){v.val=e.target.type==='number'?+e.target.value:e.target.value;render();return}
+ if(f==='cat'){v.cat=e.target.value;all();return}
+ if(f==='type'){v.type=e.target.value;v.claim=v.type==='stop'||v.type==='extra';v.val=v.type==='stop'?[]:['portclose','lastdep'].includes(v.type)?'16:00':v.type==='sitestart'?'08:00':0;all()}});
+vbox.addEventListener('click',e=>{const box=e.target.closest('.v');if(!box)return;const i=+box.dataset.i;
+ if(e.target.closest('[data-more]')){S.vars[i].open=!S.vars[i].open;box.classList.toggle('open');save();return}
+ if(e.target.dataset.del!==undefined){S.vars.splice(i,1);all();return}
+ const mv=+e.target.dataset.mv;if(mv){const j=i+mv;if(j<0||j>=S.vars.length)return;[S.vars[i],S.vars[j]]=[S.vars[j],S.vars[i]];all()}});
+let dragI=null;
+vbox.addEventListener('dragstart',e=>{const box=e.target.closest('.v');if(!box||e.target.matches('input,select'))return;dragI=+box.dataset.i;box.classList.add('drag')});
+vbox.addEventListener('dragover',e=>{if(dragI!==null)e.preventDefault()});
+vbox.addEventListener('drop',e=>{e.preventDefault();const box=e.target.closest('.v');if(!box||dragI===null)return;const j=+box.dataset.i;const [m]=S.vars.splice(dragI,1);S.vars.splice(j,0,m);dragI=null;all()});
+vbox.addEventListener('dragend',()=>{dragI=null;document.querySelectorAll('.v.drag').forEach(x=>x.classList.remove('drag'))});
+g0=id=>document.getElementById(id);
+g0('noneAll').addEventListener('click',()=>{S.vars.forEach(v=>v.on=false);all()});
+g0('allOn').addEventListener('click',()=>{S.vars.forEach(v=>v.on=true);all()});
+document.getElementById('add').addEventListener('click',()=>{S.vars.push({id:'v'+Date.now(),name:'新變因',type:'wait',val:10,cat:'政策',on:true,open:true});all()});
+document.getElementById('reset').addEventListener('click',()=>{S={base:clone(DEF_BASE),vars:clone(DEF_VARS)};S.vars.forEach((v,i)=>v.id='v'+i);all()});
+const tab=(a,b,fn)=>{a.addEventListener('click',()=>{a.setAttribute('aria-pressed','true');b.setAttribute('aria-pressed','false');fn();render()})};
+const g=id=>document.getElementById(id);
+tab(g('tbT'),g('tbD'),()=>mode='T');tab(g('tbD'),g('tbT'),()=>mode='D');tab(g('ttA'),g('ttB'),()=>ttMode='A');tab(g('ttB'),g('ttA'),()=>ttMode='B');
+all();
+}
+</script>
+</body>
+</html>
