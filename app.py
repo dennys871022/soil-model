@@ -110,7 +110,7 @@ with st.sidebar:
             st.session_state.pop("cal_html", None)
             st.rerun()
     else:
-        st.caption("一般人只能看雲端上的最新設定，不能修改；輸入編輯密碼後才能調整。")
+        st.caption("一般人可以自己調整變因和理論值試算，但不會存；免計天數只有編輯模式能改。輸入編輯密碼後，調整才會存到雲端。")
         with st.form("edit_login", border=False):
             epw = st.text_input("編輯密碼", type="password")
             go = st.form_submit_button("進入編輯模式")

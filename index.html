@@ -315,9 +315,7 @@ all();
 </script>
 <style>@media(min-width:981px){html,body{height:100%}body{display:flex;flex-direction:column;overflow:hidden}body>header,body>.mini{flex:none}body .app{flex:1;min-height:0;width:100%;box-sizing:border-box;align-items:stretch;padding-bottom:0}body .app>section.live,body .app>section{min-height:0;max-height:none;height:100%;overflow-y:auto;overscroll-behavior:contain;padding-bottom:30px;position:static}}</style>
 <script>(function(){if(!window.__SHARED_RO__)return;
-const sel='.app>section:first-child input,.app>section:first-child select,.app>section:first-child textarea,.app>section:first-child button,#cfx';
-const lock=()=>{document.querySelectorAll(sel).forEach(e=>{if(!e.disabled)e.disabled=true});document.querySelectorAll('.app>section:first-child [draggable="true"]').forEach(e=>e.draggable=false)};
-lock();new MutationObserver(lock).observe(document.body,{childList:true,subtree:true});
-})();</script>
+const lock=()=>{const c=document.getElementById('cfx');if(c&&!c.disabled)c.disabled=true};
+lock();new MutationObserver(lock).observe(document.body,{childList:true,subtree:true});})();</script>
 </body>
 </html>
