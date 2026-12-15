@@ -206,10 +206,10 @@ function simulate(p){
  }
  return{trips:n,trucks};
 }
-function evaluate(vars){
+function evaluate(vars,theory){
  const b=S.base,p=params(vars),sim=simulate(p);
  const trips=Math.min(+b.cap,sim.trips)*p.factor;
- const wk=S.base.workdays||[0,1,2,3,4,5,6],off=[0,1,2,3,4,5,6].filter(d=>!wk.includes(d));
+ const wk=theory?[0,1,2,3,4,5,6]:(S.base.workdays||[0,1,2,3,4,5,6]),off=[0,1,2,3,4,5,6].filter(d=>!wk.includes(d));
  const open=7-new Set([...p.stop,...off]).size;
  const W=trips>0?+b.total/trips:Infinity;
  const days=open>0?W*7/open+p.extra:Infinity;
@@ -238,7 +238,7 @@ let mode='T',ttMode='A';
 function hdr(){const w=S.base.workdays||[0,1,2,3,4,5,6],e=document.getElementById('hdr');if(!e)return;const n=w.length,off=[1,2,3,4,5,6,0].filter(d=>!w.includes(d)).map(d=>'日一二三四五六'[d]);
  e.textContent=`1 階開挖｜理論＝每天 ${S.base.cap} 車次、${n===7?'7 天都收':`每週出土 ${n} 天（週${off.join('、')}不出）`}｜左邊調變因，右邊即時變動`}
 function render(){hdr();
- const b=S.base,base=evaluate([]),act=S.vars.filter(v=>v.on),cur=evaluate(act);
+ const b=S.base,base=evaluate([],true),act=S.vars.filter(v=>v.on),cur=evaluate(act);
  const cyc=+b.drive+ +b.queue+ +b.unload+ +b.drive+ +b.head;
  document.getElementById('cyc').innerHTML=`每趟循環 <b>${hm(cyc)}</b>（去 ${b.drive}＋排隊 ${b.queue}＋倒土 ${b.unload}＋回 ${b.drive}＋裝土 ${b.head}）｜物理上限 <b>${base.raw}</b> 車次／天｜理論 <b>${f1(base.trips)}</b> 車次、<b>${f1(base.days)}</b> 天`;
  const fx=b.claimFix,useFx=fx!==''&&fx!=null&&isFinite(+fx),claim=useFx?+fx:cur.claim;
@@ -247,7 +247,7 @@ function render(){hdr();
  <div class="k"><span>每天車次（理論 ${f1(base.trips)}）</span><b>${f1(cur.trips)}</b><i class="${dT<0?'dn':'up'}">${sg(dT)}%</i></div>
  <div class="k"><span>每天出土量</span><b>${Math.round(cur.trips*b.per).toLocaleString()} m³</b><i class="x">理論 ${Math.round(base.trips*b.per).toLocaleString()} m³</i></div>
  <div class="k"><span>1 階工期（理論 ${f1(base.days)} 天）</span><b>${f1(cur.days)} 天</b><i class="${dD>0?'dn':'up'}">${sg(dD)} 天</i></div>
- <div class="k"><span>依公文停收可免計（只算有公文的，週日不計）</span><b style="color:#86efac"><input id="cfx" type="number" step="0.5" min="0" value="${useFx?esc(fx):''}" placeholder="${f1(cur.claim)}" aria-label="依公文免計天數" style="width:2.6em;font:inherit;color:inherit;background:transparent;border:0;border-bottom:2px dashed #86efac;padding:0"> 天</b><i class="x">${useFx?`手動輸入；清空改回自動（${f1(cur.claim)} 天）`:'自動推算；可直接改數字'}</i></div>
+ <div class="k"><span>依公文停收可免計（只算有公文的，週日不計）</span><b style="color:#86efac"><input id="cfx" type="number" step="0.5" min="0" value="${useFx?esc(fx):''}" placeholder="${f1(cur.claim)}" aria-label="依公文免計天數" style="width:2.6em;font:inherit;color:inherit;background:transparent;border:0;border-bottom:2px dashed #86efac;padding:0"> 天</b></div>
  <div class="k"><span>需向業主爭取</span><b style="color:#ff8a80">${f1(neg)} 天</b><i class="x">延長 ${f1(dD)} − 免計 ${f1(claim)}</i></div>`;
  const cfx=document.getElementById('cfx');cfx.onchange=()=>{S.base.claimFix=cfx.value===''?'':+cfx.value;render()};
  document.getElementById('mini').innerHTML=`<div>每天車次<b>${f1(cur.trips)}</b></div><div>工期<b>${f1(cur.days)}天</b></div><div>免計<b style="color:#86efac">${f1(claim)}</b></div><div>需爭取<b style="color:#ff8a80">${f1(neg)}</b></div>`;
@@ -256,7 +256,8 @@ function render(){hdr();
  document.getElementById('split').innerHTML=isFinite(cur.days)?seg(th,'#1d1c1a',`理論 ${f1(th)} 天`)+seg(neg,'var(--red)',`爭取 ${f1(neg)} 天`)+seg(Math.max(claim,0),'var(--grn)',`免計 ${f1(claim)} 天`):'<div style="flex-grow:1;background:var(--gry)">每天 0 車次，出不完</div>';
  // waterfall
  const steps=[{n:'理論值',v:base}];const acc=[];
- for(const v of act){acc.push(v);steps.push({n:v.name,cat:v.cat,v:evaluate(acc)})}
+ for(const v of act){acc.push(v);steps.push({n:v.name,cat:v.cat,v:evaluate(acc,true)})}
+ if((b.workdays||[]).length<7)steps.push({n:'工地每週出土日（'+[1,2,3,4,5,6,0].filter(d=>!(b.workdays||[]).includes(d)).map(d=>'週'+'日一二三四五六'[d]).join('、')+'不出）',cat:'其他',v:cur});
  const key=mode==='T'?'trips':'days',vals=steps.map(s=>isFinite(s.v[key])?s.v[key]:0);
  const mx=Math.max(...vals,1)*1.05;
  let rows=`<div class="wr"><span class="lb"><b>理論值</b></span><div class="trk"><div class="bar" style="left:0;width:${vals[0]/mx*100}%;background:var(--dark)"></div></div><span class="val">${f1(vals[0])}</span></div>`;
@@ -270,9 +271,9 @@ function render(){hdr();
  document.getElementById('wf').innerHTML=rows;
  // effect labels in list (cumulative)
  const accm=[];let prev=base;
- S.vars.forEach((v,i)=>{const el=document.querySelector(`[data-eff="${i}"]`);if(!el)return;if(!v.on){el.textContent='';return}accm.push(v);const e=evaluate(accm);
+ S.vars.forEach((v,i)=>{const el=document.querySelector(`[data-eff="${i}"]`);if(!el)return;if(!v.on){el.textContent='';return}accm.push(v);const e=evaluate(accm,true);
   const d=mode==='T'?e.trips-prev.trips:e.days-prev.days;el.textContent=sg(d)+(mode==='T'?' 車次':' 天');el.style.color=Math.abs(d)<1e-9?'var(--mut)':(mode==='T'?d>0:d<0)?'var(--grn)':'var(--red)';prev=e});
- document.getElementById('solo').innerHTML=S.vars.map(v=>{const e=evaluate([v]),dt=e.trips-base.trips,dd=e.days-base.days;
+ document.getElementById('solo').innerHTML=S.vars.map(v=>{const e=evaluate([v],true),dt=e.trips-base.trips,dd=e.days-base.days;
   return `<tr><td>${esc(v.name)}</td><td class="n">${f1(e.trips)}</td><td class="n" style="color:${dt<0?'var(--red)':dt>0?'var(--grn)':'inherit'}">${sg(dt)}（${sg(dt/base.trips*100)}%）</td><td class="n">${isFinite(dd)?sg(dd)+' 天':'—'}</td><td class="n">${e.claim>0.05?f1(e.claim)+' 天':'—'}</td></tr>`}).join('');
  const T=ttMode==='A'?cur:base,used=T.sim.trucks.filter(t=>t.legs.length);
  const first=T.sim.trucks[0]&&T.sim.trucks[0].legs[0],lastLeg=used.flatMap(t=>t.legs).sort((x,y)=>y[0]-x[0])[0];
