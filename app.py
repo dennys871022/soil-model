@@ -31,7 +31,7 @@ def _ws():
             # 跟其他系統一樣的 [connections.gsheets] 寫法
             cfg = dict(st.secrets["connections"]["gsheets"])
             url = cfg.pop("spreadsheet")
-            for k in ("worksheet", "type_", "ttl"):
+            for k in ("worksheet", "type_", "ttl", "edit_password", "calendar_password"):
                 cfg.pop(k, None)
             if cfg.get("type") != "service_account":
                 cfg["type"] = "service_account"
@@ -87,6 +87,19 @@ def decrypt(pw: str):
         return None
 
 
+def secret(name):
+    """先找最上層，找不到再找 [connections.gsheets] 底下（放錯位置也讀得到）。"""
+    try:
+        if name in st.secrets:
+            return str(st.secrets[name]).strip()
+        g = st.secrets.get("connections", {}).get("gsheets", {})
+        if name in g:
+            return str(g[name]).strip()
+    except Exception:  # noqa: BLE001
+        pass
+    return None
+
+
 # ---------- 編輯模式 ----------
 with st.sidebar:
     st.markdown("### 編輯模式")
@@ -98,9 +111,11 @@ with st.sidebar:
             st.rerun()
     else:
         st.caption("一般人只能看雲端上的最新設定；臨時調整只留在自己畫面，不會影響別人。")
-        epw = st.text_input("編輯密碼", type="password")
-        if st.button("進入編輯模式"):
-            if epw and epw == st.secrets.get("edit_password", None):
+        with st.form("edit_login", border=False):
+            epw = st.text_input("編輯密碼", type="password")
+            go = st.form_submit_button("進入編輯模式")
+        if go:
+            if epw and epw.strip() == secret("edit_password"):
                 st.session_state["editor"] = True
                 st.rerun()
             else:
@@ -145,7 +160,7 @@ if page == PAGES[0]:
 else:
     html = st.session_state.get("cal_html")
     if html is None:
-        key = st.secrets.get("calendar_password")
+        key = secret("calendar_password")
         html = decrypt(str(key)) if key else None
         if html is None:
             st.error("日曆版打不開：Secrets 裡的 calendar_password 沒設或不對。")
