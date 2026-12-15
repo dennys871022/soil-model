@@ -27,11 +27,22 @@ def _ws():
         import gspread
         from google.oauth2.service_account import Credentials
 
+        if "connections" in st.secrets and "gsheets" in st.secrets["connections"]:
+            # 跟其他系統一樣的 [connections.gsheets] 寫法
+            cfg = dict(st.secrets["connections"]["gsheets"])
+            url = cfg.pop("spreadsheet")
+            for k in ("worksheet", "type_", "ttl"):
+                cfg.pop(k, None)
+            if cfg.get("type") != "service_account":
+                cfg["type"] = "service_account"
+        else:
+            cfg = dict(st.secrets["gcp_service_account"])
+            url = st.secrets["sheet_url"]
         creds = Credentials.from_service_account_info(
-            dict(st.secrets["gcp_service_account"]),
-            scopes=["https://www.googleapis.com/auth/spreadsheets"],
+            cfg, scopes=["https://www.googleapis.com/auth/spreadsheets"]
         )
-        sh = gspread.authorize(creds).open_by_url(st.secrets["sheet_url"])
+        gc = gspread.authorize(creds)
+        sh = gc.open_by_url(url) if str(url).startswith("http") else gc.open_by_key(url)
         try:
             ws = sh.worksheet(SHEET_TAB)
         except gspread.WorksheetNotFound:
