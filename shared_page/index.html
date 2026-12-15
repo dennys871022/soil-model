@@ -3,12 +3,14 @@
 <body><iframe id="f"></iframe>
 <script>
 const send=(type,extra)=>window.parent.postMessage(Object.assign({isStreamlitMessage:true,type},extra||{}),'*');
-const f=document.getElementById('f');let loadedKey=null,args={};
+const f=document.getElementById('f');let loadedKey=null,args={},lastH=0;
+function fit(){let h=900;try{const r=window.frameElement?window.frameElement.getBoundingClientRect().top:170;h=Math.max(560,Math.round(window.parent.innerHeight-r-12))}catch(e){}if(h!==lastH){lastH=h;f.style.height=h+'px';send('streamlit:setFrameHeight',{height:h})}}
+try{window.parent.addEventListener('resize',fit)}catch(e){}
 window.addEventListener('message',e=>{
   const m=e.data||{};
   if(m.type==='streamlit:render'){
     args=m.args||{};
-    const h=args.height||2600;f.style.height=h+'px';send('streamlit:setFrameHeight',{height:h});
+    fit();
     if(args.ver!==loadedKey){
       loadedKey=args.ver;
       const inj='<script>window.__SHARED_STATE__='+JSON.stringify(args.state===undefined?null:args.state).replace(/</g,'\\u003c')+';<\/script>';
