@@ -11,9 +11,10 @@ window.addEventListener('message',e=>{
   if(m.type==='streamlit:render'){
     args=m.args||{};
     fit();
-    if(args.ver!==loadedKey){
-      loadedKey=args.ver;
-      const J=v=>JSON.stringify(v===undefined?null:v).replace(/</g,'\\u003c');const inj='<script>window.__SHARED_STATE__='+J(args.state)+';window.__SHARED_COMMON__='+J(args.common)+';<\/script>';
+    const lk=args.ver+'|'+(args.canSave?1:0);
+    if(lk!==loadedKey){
+      loadedKey=lk;
+      const J=v=>JSON.stringify(v===undefined?null:v).replace(/</g,'\\u003c');const inj='<script>window.__SHARED_STATE__='+J(args.state)+';window.__SHARED_COMMON__='+J(args.common)+';window.__SHARED_RO__='+(args.canSave?'false':'true')+';<\/script>';
       const html=String(args.html||'');const i=html.indexOf('<head>');
       f.srcdoc=i>=0?html.slice(0,i+6)+inj+html.slice(i+6):inj+html;
     }

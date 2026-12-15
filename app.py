@@ -110,7 +110,7 @@ with st.sidebar:
             st.session_state.pop("cal_html", None)
             st.rerun()
     else:
-        st.caption("一般人只能看雲端上的最新設定；臨時調整只留在自己畫面，不會影響別人。")
+        st.caption("一般人只能看雲端上的最新設定，不能修改；輸入編輯密碼後才能調整。")
         with st.form("edit_login", border=False):
             epw = st.text_input("編輯密碼", type="password")
             go = st.form_submit_button("進入編輯模式")
