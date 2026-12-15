@@ -247,7 +247,7 @@ function render(){hdr();
  <div class="k"><span>每天車次（理論 ${f1(base.trips)}）</span><b>${f1(cur.trips)}</b><i class="${dT<0?'dn':'up'}">${sg(dT)}%</i></div>
  <div class="k"><span>每天出土量</span><b>${Math.round(cur.trips*b.per).toLocaleString()} m³</b><i class="x">理論 ${Math.round(base.trips*b.per).toLocaleString()} m³</i></div>
  <div class="k"><span>1 階工期（理論 ${f1(base.days)} 天）</span><b>${f1(cur.days)} 天</b><i class="${dD>0?'dn':'up'}">${sg(dD)} 天</i></div>
- <div class="k"><span>依公文停收可免計（只算有公文的，週日不計）</span><b style="color:#86efac"><input id="cfx" type="number" step="0.5" min="0" value="${useFx?esc(fx):''}" placeholder="${f1(cur.claim)}" aria-label="依公文免計天數" style="width:2.6em;font:inherit;color:inherit;background:transparent;border:0;border-bottom:2px dashed #86efac;padding:0"> 天</b></div>
+ <div class="k"><span>依公文停收可免計（只算有公文的，週日不計）</span><b style="color:#86efac"><input id="cfx" type="number" step="0.5" min="0" value="${useFx?esc(fx):''}" placeholder="${f1(cur.claim)}" aria-label="依公文免計天數" style="width:2.6em;font:inherit;color:inherit;background:transparent;border:0;border-bottom:0;padding:0"> 天</b></div>
  <div class="k"><span>需向業主爭取</span><b style="color:#ff8a80">${f1(neg)} 天</b><i class="x">延長 ${f1(dD)} − 免計 ${f1(claim)}</i></div>`;
  const cfx=document.getElementById('cfx');cfx.onchange=()=>{S.base.claimFix=cfx.value===''?'':+cfx.value;render()};
  document.getElementById('mini').innerHTML=`<div>每天車次<b>${f1(cur.trips)}</b></div><div>工期<b>${f1(cur.days)}天</b></div><div>免計<b style="color:#86efac">${f1(claim)}</b></div><div>需爭取<b style="color:#ff8a80">${f1(neg)}</b></div>`;
@@ -318,7 +318,6 @@ all();
 const sel='.app>section:first-child input,.app>section:first-child select,.app>section:first-child textarea,.app>section:first-child button,#cfx';
 const lock=()=>{document.querySelectorAll(sel).forEach(e=>{if(!e.disabled)e.disabled=true});document.querySelectorAll('.app>section:first-child [draggable="true"]').forEach(e=>e.draggable=false)};
 lock();new MutationObserver(lock).observe(document.body,{childList:true,subtree:true});
-const n=document.createElement('div');n.textContent='檢視模式：只能看，不能修改（要修改請到側邊欄輸入編輯密碼）';n.style.cssText='background:#fff3c4;color:#5c4a00;font-size:13px;padding:6px 14px;text-align:center;flex:none';
-const h=document.querySelector('body>header');h?h.after(n):document.body.prepend(n);})();</script>
+})();</script>
 </body>
 </html>
