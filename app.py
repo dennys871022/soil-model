@@ -1,4 +1,6 @@
 import base64
+import json
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import streamlit as st
@@ -8,8 +10,59 @@ from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
 
 HERE = Path(__file__).parent
+TW = timezone(timedelta(hours=8))
 st.set_page_config(page_title="出土變因分析", layout="wide")
 st.markdown("<style>.block-container{padding-top:3.5rem;padding-bottom:0;max-width:100%}</style>", unsafe_allow_html=True)
+
+shared_page = components.declare_component("shared_page", path=str(HERE / "shared_page"))
+
+# ---------- 雲端設定（Google 試算表） ----------
+SHEET_TAB = "settings"
+
+
+@st.cache_resource(show_spinner=False)
+def _ws():
+    """取得存設定的工作表；Secrets 沒設好就回傳 None（只能看、不能共用）。"""
+    try:
+        import gspread
+        from google.oauth2.service_account import Credentials
+
+        creds = Credentials.from_service_account_info(
+            dict(st.secrets["gcp_service_account"]),
+            scopes=["https://www.googleapis.com/auth/spreadsheets"],
+        )
+        sh = gspread.authorize(creds).open_by_url(st.secrets["sheet_url"])
+        try:
+            ws = sh.worksheet(SHEET_TAB)
+        except gspread.WorksheetNotFound:
+            ws = sh.add_worksheet(SHEET_TAB, rows=10, cols=4)
+            ws.update(values=[["頁面", "設定(JSON)", "更新時間", "備註"]], range_name="A1:D1")
+        return ws
+    except Exception as e:  # noqa: BLE001
+        st.session_state["_sheet_err"] = str(e)
+        return None
+
+
+def load_state(page_key):
+    ws = _ws()
+    if ws is None:
+        return None, None
+    for row in ws.get_all_values()[1:]:
+        if row and row[0] == page_key and len(row) > 1 and row[1]:
+            return json.loads(row[1]), (row[2] if len(row) > 2 else "")
+    return None, None
+
+
+def save_state(page_key, state):
+    ws = _ws()
+    if ws is None:
+        return False
+    now = datetime.now(TW).strftime("%Y-%m-%d %H:%M")
+    data = json.dumps(state, ensure_ascii=False, separators=(",", ":"))
+    keys = [r[0] if r else "" for r in ws.get_all_values()]
+    row = keys.index(page_key) + 1 if page_key in keys else len(keys) + 1
+    ws.update(values=[[page_key, data, now, ""]], range_name=f"A{row}:D{row}")
+    return now
 
 
 @st.cache_data(show_spinner=False)
@@ -23,11 +76,59 @@ def decrypt(pw: str):
         return None
 
 
+# ---------- 編輯模式 ----------
+with st.sidebar:
+    st.markdown("### 編輯模式")
+    if st.session_state.get("editor"):
+        st.success("編輯中：你的調整會自動存到雲端，所有人重新整理後都會看到。")
+        if st.button("離開編輯模式"):
+            st.session_state["editor"] = False
+            st.rerun()
+    else:
+        st.caption("一般人只能看雲端上的最新設定；臨時調整只留在自己畫面，不會影響別人。")
+        epw = st.text_input("編輯密碼", type="password")
+        if st.button("進入編輯模式"):
+            if epw and epw == st.secrets.get("edit_password", None):
+                st.session_state["editor"] = True
+                st.rerun()
+            else:
+                st.error("編輯密碼錯誤")
+    if st.button("重新載入雲端最新設定"):
+        for k in list(st.session_state):
+            if k.startswith("init_"):
+                del st.session_state[k]
+        st.rerun()
+    if _ws() is None:
+        st.warning("尚未連上 Google 試算表，設定無法共用。")
+
+
+def show(page_key, html):
+    # 第一次進來才讀雲端，之後同一次瀏覽維持不變（避免畫面一直重載）
+    if f"init_{page_key}" not in st.session_state:
+        state, ts = load_state(page_key)
+        st.session_state[f"init_{page_key}"] = (state, ts, datetime.now().timestamp())
+    state, ts, k = st.session_state[f"init_{page_key}"]
+    info = st.empty()
+    msg = f"雲端設定最後更新：{ts}" if ts else "雲端還沒有存過設定，目前顯示預設值。"
+    val = shared_page(html=html, state=state, ver=str(k), key=f"comp_{page_key}", height=2600,
+                      canSave=bool(st.session_state.get("editor")), default=None)
+    if st.session_state.get("editor") and val and val.get("state") is not None:
+        last = st.session_state.get(f"saved_{page_key}")
+        new = json.dumps(val["state"], sort_keys=True)
+        base = json.dumps(state, sort_keys=True) if state is not None else None
+        if new != (last or base):
+            t = save_state(page_key, val["state"])
+            if t:
+                st.session_state[f"saved_{page_key}"] = new
+                msg = f"已存到雲端：{t}"
+    info.caption(msg)
+
+
 PAGES = ["每日出土量變因試算", "出土變因日曆模擬（需密碼）"]
 page = st.radio("頁面", PAGES, horizontal=True, label_visibility="collapsed")
 
 if page == PAGES[0]:
-    components.html((HERE / "index.html").read_text(encoding="utf-8"), height=2600, scrolling=True)
+    show("trial", (HERE / "index.html").read_text(encoding="utf-8"))
 else:
     html = st.session_state.get("cal_html")
     if html is None:
@@ -45,4 +146,4 @@ else:
         if st.button("登出"):
             del st.session_state["cal_html"]
             st.rerun()
-        components.html(html, height=2600, scrolling=True)
+        show("calendar", html)

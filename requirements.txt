@@ -1,2 +1,4 @@
 streamlit>=1.36
 cryptography>=41
+gspread>=6
+google-auth>=2

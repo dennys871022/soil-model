@@ -145,7 +145,7 @@ const DEF_VARS=[
  {name:'附近居民抗議 8:00 開工',type:'sitestart',val:'08:00',cat:'其他',on:true}];
 const clone=o=>JSON.parse(JSON.stringify(o));
 let S;
-try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){S=null}
+try{S=window.__SHARED_STATE__?JSON.parse(JSON.stringify(window.__SHARED_STATE__)):JSON.parse(localStorage.getItem(KEY))}catch(e){S=null}
 if(!S||!S.base||!S.vars)S={base:clone(DEF_BASE),vars:clone(DEF_VARS)};
 if(S.base.claimFix===undefined)S.base.claimFix=41.5;
 if(!S.mig5){S.mig5=1;if(S.base.claimFix===41.5)S.base.claimFix=58.5;if(!S.vars.some(v=>/額滿/.test(v.name))){const k=S.vars.findIndex(v=>/颱風/.test(v.name))+1||S.vars.length;S.vars.splice(k,0,{name:'12/21–31 收容額滿暫停（歲修）',type:'extra',val:11,cat:'政策',on:true,claim:true,id:'v'+Date.now()})}}
@@ -154,7 +154,7 @@ if(!S.mig6){S.mig6=1;if(S.base.claimFix===58.5)S.base.claimFix=41.5}
 if(!S.mig3){S.mig3=1;S.base.head=12;S.base.unload=12;}
 if(!S.mig2){S.mig2=1;S.vars.forEach(v=>{if(v.type==='fleetadd'&&/宜蘭/.test(v.name))v.val=9;if(v.type==='sitestart'&&/居民/.test(v.name))v.on=true})}
 S.vars.forEach((v,i)=>{if(v.name==='港區平時壅塞（政策前就有）'&&v.type==='wait'&&+v.val===29)v.val=19;if(!v.id)v.id='v'+Date.now()+i;if(v.claim===undefined)v.claim=v.type==='stop'||v.type==='extra'});
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){};if(window.__SHARED_STATE__!==undefined&&window.parent!==window){clearTimeout(save._t);save._t=setTimeout(()=>{try{window.parent.postMessage({type:'soil-save',state:JSON.parse(JSON.stringify(S))},'*')}catch(e){}},800)}};
 const tm=s=>{const[h,m]=String(s).split(':').map(Number);return h*60+(m||0)};
 const hm=n=>{n=Math.round(n);return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
