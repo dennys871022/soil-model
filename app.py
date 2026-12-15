@@ -144,20 +144,12 @@ if page == PAGES[0]:
     show("trial", (HERE / "index.html").read_text(encoding="utf-8"))
 else:
     html = st.session_state.get("cal_html")
-    if html is None and st.secrets.get("calendar_password"):
-        html = decrypt(str(st.secrets["calendar_password"]))
-        if html is not None:
-            st.session_state["cal_html"] = html
     if html is None:
-        with st.form("pw"):
-            pw = st.text_input("請輸入日曆版密碼", type="password")
-            ok = st.form_submit_button("開啟")
-        if ok:
-            html = decrypt(pw)
-            if html is None:
-                st.error("密碼錯誤")
-            else:
-                st.session_state["cal_html"] = html
-                st.rerun()
+        key = st.secrets.get("calendar_password")
+        html = decrypt(str(key)) if key else None
+        if html is None:
+            st.error("日曆版打不開：Secrets 裡的 calendar_password 沒設或不對。")
+        else:
+            st.session_state["cal_html"] = html
     if html is not None:
         show("calendar", html)
