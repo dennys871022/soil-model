@@ -11,7 +11,7 @@ from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
 
 HERE = Path(__file__).parent
 TW = timezone(timedelta(hours=8))
-st.set_page_config(page_title="出土變因分析", layout="wide")
+st.set_page_config(page_title="出土變因分析", layout="wide", initial_sidebar_state="collapsed")
 st.markdown("<style>.block-container{padding-top:3.5rem;padding-bottom:0;max-width:100%}</style>", unsafe_allow_html=True)
 
 shared_page = components.declare_component("shared_page", path=str(HERE / "shared_page"))
@@ -94,6 +94,7 @@ with st.sidebar:
         st.success("編輯中：你的調整會自動存到雲端，所有人重新整理後都會看到。")
         if st.button("離開編輯模式"):
             st.session_state["editor"] = False
+            st.session_state.pop("cal_html", None)
             st.rerun()
     else:
         st.caption("一般人只能看雲端上的最新設定；臨時調整只留在自己畫面，不會影響別人。")
@@ -135,16 +136,21 @@ def show(page_key, html):
     info.caption(msg)
 
 
-PAGES = ["每日出土量變因試算", "出土變因日曆模擬（需密碼）"]
-page = st.radio("頁面", PAGES, horizontal=True, label_visibility="collapsed")
+editor = bool(st.session_state.get("editor"))
+PAGES = ["每日出土量變因試算", "出土變因日曆模擬"]
+page = st.radio("頁面", PAGES, horizontal=True, label_visibility="collapsed") if editor else PAGES[0]
 
 if page == PAGES[0]:
     show("trial", (HERE / "index.html").read_text(encoding="utf-8"))
 else:
     html = st.session_state.get("cal_html")
+    if html is None and st.secrets.get("calendar_password"):
+        html = decrypt(str(st.secrets["calendar_password"]))
+        if html is not None:
+            st.session_state["cal_html"] = html
     if html is None:
         with st.form("pw"):
-            pw = st.text_input("請輸入密碼", type="password")
+            pw = st.text_input("請輸入日曆版密碼", type="password")
             ok = st.form_submit_button("開啟")
         if ok:
             html = decrypt(pw)
@@ -154,7 +160,4 @@ else:
                 st.session_state["cal_html"] = html
                 st.rerun()
     if html is not None:
-        if st.button("登出"):
-            del st.session_state["cal_html"]
-            st.rerun()
         show("calendar", html)
