@@ -125,17 +125,19 @@ th{font-size:12px;color:var(--mut);font-weight:500}td.n,th.n{text-align:right;wh
 <script>
 {
 const KEY='soilModel.v1';let g0;
-const TYPES={stop:'① 停收星期',extra:'① 額外停收天數',portclose:'② 港口收土截止',lastdep:'② 工地最後出車',wait:'③ 每趟多等（分）',fleetpct:'④ 可用車輛（%）',fleetadd:'④ 可用車輛（＋台）',pct:'⑤ 直接打折（%）',sitestart:'⑥ 工地開工時間'};
+const TYPES={dates:'① 停收日期（依公文，週日不算）',stop:'① 每週停收星期',extra:'① 額外停收天數',portclose:'② 港口收土截止',lastdep:'② 工地最後出車',wait:'③ 每趟多等（分）',fleetpct:'④ 可用車輛（%）',fleetadd:'④ 可用車輛（＋台）',pct:'⑤ 直接打折（%）',sitestart:'⑥ 工地開工時間'};
 const UNIT={extra:'天',wait:'分',fleetpct:'%',fleetadd:'台',pct:'%'};
 const CATS=['政策','非政策','對策','其他'];
 const WD=['日','一','二','三','四','五','六'];
 const DEF_BASE={total:1500,per:12,cap:50,fleet:15,start:'07:00',lastdep:'17:00',head:12,drive:58,queue:30,unload:12,portopen:'07:00',portclose:'19:00',claimFix:41.5,workdays:[1,2,3,4,5,6,0]};
 const DEF_VARS=[
- {name:'9/1 假日停收',type:'stop',val:[6,0],cat:'政策',on:true,claim:true},
- {name:'10/1 週五六日停收',type:'stop',val:[5,6,0],cat:'政策',on:true,claim:true},
- {name:'11月 收容調節停收',type:'stop',val:[5,6,0],cat:'政策',on:true,claim:true},
- {name:'颱風、國定假日停收',type:'extra',val:2,cat:'其他',on:true,claim:true},
- {name:'12/21–31 收容額滿暫停（歲修）',type:'extra',val:11,cat:'政策',on:true,claim:true},
+ {name:'9月 公文停收',type:'dates',val:'9/5,9/6,9/12,9/13,9/19,9/20,9/25,9/26,9/27,9/28',cat:'政策',on:true,claim:true},
+ {name:'10月 公文停收',type:'dates',val:'10/2,10/3,10/4,10/9,10/10,10/11,10/16,10/17,10/18,10/24,10/25,10/26,10/30,10/31',cat:'政策',on:true,claim:true},
+ {name:'10/22–23 颱風停收',type:'dates',val:'10/22半,10/23',cat:'其他',on:true,claim:true},
+ {name:'11/1–15 公文停收',type:'dates',val:'11/1,11/6,11/7,11/8,11/13,11/14,11/15',cat:'政策',on:true,claim:true},
+ {name:'11/16–30 公文停收',type:'dates',val:'11/20,11/21,11/22,11/27,11/28,11/29',cat:'政策',on:true,claim:true},
+ {name:'12/1–20 公文停收',type:'dates',val:'12/4,12/5,12/6,12/11,12/12,12/13,12/18,12/19,12/20',cat:'政策',on:true,claim:true},
+ {name:'12/21–31 收容額滿暫停（歲修）',type:'dates',val:'12/21,12/22,12/23,12/24,12/25,12/26,12/27,12/28,12/29,12/30,12/31',cat:'政策',on:true,claim:true},
  {name:'11/1 港口 16:00 截止收土',type:'portclose',val:'16:00',cat:'政策',on:true},
  {name:'11/16 15:00 前出場',type:'lastdep',val:'15:00',cat:'政策',on:true},
  {name:'港區平時壅塞（政策前就有）',type:'wait',val:19,cat:'非政策',on:true},
@@ -152,12 +154,15 @@ if(S.base.claimFix===undefined)S.base.claimFix=41.5;
 if(!S.mig5){S.mig5=1;if(S.base.claimFix===41.5)S.base.claimFix=58.5;if(!S.vars.some(v=>/額滿/.test(v.name))){const k=S.vars.findIndex(v=>/颱風/.test(v.name))+1||S.vars.length;S.vars.splice(k,0,{name:'12/21–31 收容額滿暫停（歲修）',type:'extra',val:11,cat:'政策',on:true,claim:true,id:'v'+Date.now()})}}
 if(!Array.isArray(S.base.workdays))S.base.workdays=[1,2,3,4,5,6,0];
 if(!S.mig6){S.mig6=1;if(S.base.claimFix===58.5)S.base.claimFix=41.5}
+if(!S.mig7){S.mig7=1;const OLD=/^(9\/1 假日停收|10\/1 週五六日停收|11月 收容調節停收|颱風、國定假日停收|12\/21–31 收容額滿暫停（歲修）)$/;
+ const isOld=v=>v.type!=='dates'&&OLD.test(v.name);const k=Math.max(0,S.vars.findIndex(isOld));S.vars=S.vars.filter(v=>!isOld(v));
+ if(!S.vars.some(v=>v.type==='dates'))S.vars.splice(k,0,...clone(DEF_VARS.filter(v=>v.type==='dates')).map((v,i)=>Object.assign(v,{id:'d'+Date.now()+i})));S.base.workdays=[1,2,3,4,5,6,0]}
 if(!S.mig3){S.mig3=1;S.base.head=12;S.base.unload=12;}
 if(!S.mig2){S.mig2=1;S.vars.forEach(v=>{if(v.type==='fleetadd'&&/宜蘭/.test(v.name))v.val=9;if(v.type==='sitestart'&&/居民/.test(v.name))v.on=true})}
-S.vars.forEach((v,i)=>{if(v.name==='港區平時壅塞（政策前就有）'&&v.type==='wait'&&+v.val===29)v.val=19;if(!v.id)v.id='v'+Date.now()+i;if(v.claim===undefined)v.claim=v.type==='stop'||v.type==='extra'});
+S.vars.forEach((v,i)=>{if(v.name==='港區平時壅塞（政策前就有）'&&v.type==='wait'&&+v.val===29)v.val=19;if(!v.id)v.id='v'+Date.now()+i;if(v.claim===undefined)v.claim=v.type==='dates'||v.type==='stop'||v.type==='extra'});
 
 // ===== 兩版共用設定（理論值＋對應變因）=====
-const CKEYS=['total','per','cap','fleet','start','lastdep','head','drive','queue','unload','portopen','portclose','claimFix','workdays'];
+const CKEYS=['total','per','cap','fleet','start','lastdep','head','drive','queue','unload','portopen','portclose'];
 const CMAP={stop91:/^9\/1 假日停收/,stop101:/^10\/1 週五六日停收/,pc1101:/^11\/1 港口 16:00/,ld1116:/^11\/16 15:00 前出場/,fp1101:/^11\/1–15 車號尾碼分流/,fp1116:/^11\/16 起車號尾碼分流/,yilan:/宜蘭/,protest:/居民/};
 const cFind=re=>S.vars.find(v=>re.test(v.name));
 function extractCommon(){const c={base:{},vars:{}};CKEYS.forEach(k=>{if(S.base[k]!==undefined)c.base[k]=S.base[k]});
@@ -176,10 +181,15 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const f1=n=>isFinite(n)?(Math.round(n*10)/10).toLocaleString('zh-TW',{maximumFractionDigits:1}):'—';
 const sg=n=>(n>=0?'+':'')+f1(n);
 
+function dateCount(val){let n=0;const seen=new Set();
+ for(const t of String(val||'').split(/[,，、\s]+/)){if(!t)continue;const m=t.match(/^(?:(\d{4})\/)?(\d{1,2})\/(\d{1,2})(半)?$/);if(!m)continue;
+  const d=new Date(+(m[1]||2026),+m[2]-1,+m[3]),k=d.toDateString();if(seen.has(k)||d.getDay()===0)continue;seen.add(k);n+=m[4]?0.5:1}
+ return n}
 function params(vars){
- const b=S.base;const p={start:tm(b.start),lastdep:tm(b.lastdep),head:+b.head,drive:+b.drive,queue:+b.queue,unload:+b.unload,portopen:tm(b.portopen),portclose:tm(b.portclose),wait:0,mult:1,add:0,factor:1,stop:new Set(),extra:0,stopN:new Set(),extraN:0};
+ const b=S.base;const p={start:tm(b.start),lastdep:tm(b.lastdep),head:+b.head,drive:+b.drive,queue:+b.queue,unload:+b.unload,portopen:tm(b.portopen),portclose:tm(b.portclose),wait:0,mult:1,add:0,factor:1,stop:new Set(),extra:0,stopN:new Set(),extraN:0,dd:0,ddN:0};
  for(const v of vars){
-  if(v.type==='stop')(v.val||[]).forEach(d=>{p.stop.add(+d);if(!v.claim)p.stopN.add(+d)});
+  if(v.type==='dates'){const n=dateCount(v.val);p.dd+=n;if(!v.claim)p.ddN+=n}
+  else if(v.type==='stop')(v.val||[]).forEach(d=>{p.stop.add(+d);if(!v.claim)p.stopN.add(+d)});
   else if(v.type==='extra'){p.extra+=+v.val||0;if(!v.claim)p.extraN+=+v.val||0}
   else if(v.type==='portclose')p.portclose=Math.min(p.portclose,tm(v.val));
   else if(v.type==='lastdep')p.lastdep=Math.min(p.lastdep,tm(v.val));
@@ -209,18 +219,19 @@ function simulate(p){
 function evaluate(vars,theory){
  const b=S.base,p=params(vars),sim=simulate(p);
  const trips=Math.min(+b.cap,sim.trips)*p.factor;
- const wk=theory?[0,1,2,3,4,5,6]:(S.base.workdays||[0,1,2,3,4,5,6]),off=[0,1,2,3,4,5,6].filter(d=>!wk.includes(d));
- const open=7-new Set([...p.stop,...off]).size;
+ const k=[...p.stop].filter(d=>d!==0).length,kN=[...p.stopN].filter(d=>d!==0).length,open=6-k;
  const W=trips>0?+b.total/trips:Infinity;
- const days=open>0?W*7/open+p.extra:Infinity;
- const openN=7-new Set([...p.stopN,...off]).size,daysN=openN>0?W*7/openN+p.extraN:Infinity;
+ const wk=x=>x>=6?Infinity:W*x/(6-x);
+ const days=W+wk(k)+p.dd+p.extra;
+ const daysN=W+wk(kN)+p.ddN+p.extraN;
  return{p,sim,trips,raw:sim.trips,open,days,W,claim:days-daysN,daysN};
 }
 const BF=[{k:'total',l:'總出土量（車次）',t:'number'},{k:'per',l:'每車方量（m³）',t:'number'},{k:'cap',l:'計畫每天上限（車次）',t:'number'},{k:'fleet',l:'派車台數',t:'number'},{k:'start',l:'第一台出工地',t:'time'},{k:'lastdep',l:'最後一台出工地',t:'time'},{k:'head',l:'出車間隔＝裝一車（分）',t:'number'},{k:'drive',l:'單程行駛（分）',t:'number'},{k:'queue',l:'港區排隊（分）',t:'number'},{k:'unload',l:'進管制站→倒完土（分）',t:'number'},{k:'portopen',l:'港口開始收土',t:'time'},{k:'portclose',l:'港口結束收土（進站截止）',t:'time'}];
 function renderBase(){
- const w=S.base.workdays||[];document.getElementById('base').innerHTML=`<div class="f" style="grid-column:1/-1">工地每週出土日（沒勾的那天工地不出土：不算收土日，也不算免計）<div class="wds">${[1,2,3,4,5,6,0].map(d=>`<label class="chk"><input type="checkbox" data-bwd="${d}" ${w.includes(d)?'checked':''}> ${'日一二三四五六'[d]}</label>`).join('')}</div></div>`+BF.map(f=>`<label class="f">${f.l}<input type="${f.t}" data-k="${f.k}" value="${esc(S.base[f.k])}" ${f.t==='number'?'min="0" step="1"':''}></label>`).join('');
+ document.getElementById('base').innerHTML=BF.map(f=>`<label class="f">${f.l}<input type="${f.t}" data-k="${f.k}" value="${esc(S.base[f.k])}" ${f.t==='number'?'min="0" step="1"':''}></label>`).join('');
 }
 function valInput(v){
+ if(v.type==='dates')return `<textarea data-f="val" rows="2" style="width:100%;font:inherit" aria-label="停收日期">${esc(v.val)}</textarea><div class="x" style="font-size:12px;width:100%">逗號分開；半天停收寫「10/22半」；週日自動不算。共 ${dateCount(v.val)} 天</div>`;
  if(v.type==='stop')return `<span class="wd">${[1,2,3,4,5,6,0].map(d=>`<label><input type="checkbox" data-wd="${d}" ${(v.val||[]).includes(d)?'checked':''}><span>${WD[d]}</span></label>`).join('')}</span>`;
  if(['portclose','lastdep','sitestart'].includes(v.type))return `<input type="time" data-f="val" value="${esc(v.val)}" aria-label="時間">`;
  return `<input type="number" data-f="val" step="1" value="${esc(v.val)}" aria-label="數值"><span>${UNIT[v.type]||''}</span>`;
@@ -229,27 +240,26 @@ function renderVars(){
  document.getElementById('vars').innerHTML=S.vars.map((v,i)=>`<div class="v ${v.on?'':'off'} ${v.open?'open':''}" draggable="true" data-i="${i}">
  <div class="vh"><span class="grip" aria-hidden="true">⠿</span><input type="checkbox" data-f="on" ${v.on?'checked':''} aria-label="生效">
  <input class="nm" data-f="name" value="${esc(v.name)}" aria-label="變因名稱"><span class="tag t-${esc(v.cat)}">${esc(v.cat)}</span><span class="eff" data-eff="${i}"></span><button class="more" data-more aria-label="更多設定">⋯</button></div>
- <div class="vb">${valInput(v)}${v.type==='stop'||v.type==='extra'?`<label class="cl"><input type="checkbox" data-f="claim" ${v.claim?'checked':''}>依公文免計</label>`:''}</div>
+ <div class="vb">${valInput(v)}${v.type==='stop'||v.type==='extra'||v.type==='dates'?`<label class="cl"><input type="checkbox" data-f="claim" ${v.claim?'checked':''}>依公文免計</label>`:''}</div>
  <div class="adv"><select data-f="type" aria-label="類型">${Object.entries(TYPES).map(([k,l])=>`<option value="${k}" ${k===v.type?'selected':''}>${l}</option>`).join('')}</select>
  <select data-f="cat" aria-label="類別">${CATS.map(c=>`<option ${c===v.cat?'selected':''}>${c}</option>`).join('')}</select>
  <button class="btn" data-mv="-1" aria-label="上移">↑</button><button class="btn" data-mv="1" aria-label="下移">↓</button><button class="btn" data-del>刪除</button></div></div>`).join('');
 }
 let mode='T',ttMode='A';
-function hdr(){const w=S.base.workdays||[0,1,2,3,4,5,6],e=document.getElementById('hdr');if(!e)return;const n=w.length,off=[1,2,3,4,5,6,0].filter(d=>!w.includes(d)).map(d=>'日一二三四五六'[d]);
- e.textContent=`1 階開挖｜理論＝每天 ${S.base.cap} 車次、${n===7?'7 天都收':`每週出土 ${n} 天（週${off.join('、')}不出）`}｜左邊調變因，右邊即時變動`}
+function hdr(){const e=document.getElementById('hdr');if(e)e.textContent=`1 階開挖｜理論＝每天 ${S.base.cap} 車次、${Math.round(+S.base.total/Math.max(1,+S.base.cap)*10)/10} 天（週日不算）｜左邊調變因，右邊即時變動`}
 function render(){hdr();
  const b=S.base,base=evaluate([],true),act=S.vars.filter(v=>v.on),cur=evaluate(act);
  const cyc=+b.drive+ +b.queue+ +b.unload+ +b.drive+ +b.head;
  document.getElementById('cyc').innerHTML=`每趟循環 <b>${hm(cyc)}</b>（去 ${b.drive}＋排隊 ${b.queue}＋倒土 ${b.unload}＋回 ${b.drive}＋裝土 ${b.head}）｜物理上限 <b>${base.raw}</b> 車次／天｜理論 <b>${f1(base.trips)}</b> 車次、<b>${f1(base.days)}</b> 天`;
- const fx=b.claimFix,useFx=fx!==''&&fx!=null&&isFinite(+fx),claim=useFx?+fx:cur.claim;
+ const claim=Math.round(cur.claim*10)/10;
  const dT=(cur.trips/base.trips-1)*100,dD=cur.days-base.days,neg=Math.max(0,Math.round((dD-claim)*10)/10);
  document.getElementById('res').innerHTML=`
  <div class="k"><span>每天車次（理論 ${f1(base.trips)}）</span><b>${f1(cur.trips)}</b><i class="${dT<0?'dn':'up'}">${sg(dT)}%</i></div>
  <div class="k"><span>每天出土量</span><b>${Math.round(cur.trips*b.per).toLocaleString()} m³</b><i class="x">理論 ${Math.round(base.trips*b.per).toLocaleString()} m³</i></div>
  <div class="k"><span>1 階工期（理論 ${f1(base.days)} 天）</span><b>${f1(cur.days)} 天</b><i class="${dD>0?'dn':'up'}">${sg(dD)} 天</i></div>
- <div class="k"><span>依公文停收可免計（只算有公文的，週日不計）</span><b style="color:#86efac"><input id="cfx" type="number" step="0.5" min="0" value="${useFx?esc(fx):''}" placeholder="${f1(cur.claim)}" aria-label="依公文免計天數" style="width:2.6em;font:inherit;color:inherit;background:transparent;border:0;border-bottom:0;padding:0"> 天</b></div>
+ <div class="k"><span>依公文停收可免計（只算有公文的，週日不計）</span><b style="color:#86efac">${f1(claim)} 天</b></div>
  <div class="k"><span>需向業主爭取</span><b style="color:#ff8a80">${f1(neg)} 天</b><i class="x">延長 ${f1(dD)} − 免計 ${f1(claim)}</i></div>`;
- const cfx=document.getElementById('cfx');cfx.onchange=()=>{S.base.claimFix=cfx.value===''?'':+cfx.value;render()};
+
  document.getElementById('mini').innerHTML=`<div>每天車次<b>${f1(cur.trips)}</b></div><div>工期<b>${f1(cur.days)}天</b></div><div>免計<b style="color:#86efac">${f1(claim)}</b></div><div>需爭取<b style="color:#ff8a80">${f1(neg)}</b></div>`;
  const tot=isFinite(cur.days)?Math.max(cur.days,base.days):base.days,th=Math.min(base.days,tot);
  const seg=(v,c,t)=>`<div style="flex-grow:${Math.max(v,0)};background:${c}" title="${t}">${v/tot>0.08?t:''}</div>`;
@@ -257,7 +267,6 @@ function render(){hdr();
  // waterfall
  const steps=[{n:'理論值',v:base}];const acc=[];
  for(const v of act){acc.push(v);steps.push({n:v.name,cat:v.cat,v:evaluate(acc,true)})}
- if((b.workdays||[]).length<7)steps.push({n:'工地每週出土日（'+[1,2,3,4,5,6,0].filter(d=>!(b.workdays||[]).includes(d)).map(d=>'週'+'日一二三四五六'[d]).join('、')+'不出）',cat:'其他',v:cur});
  const key=mode==='T'?'trips':'days',vals=steps.map(s=>isFinite(s.v[key])?s.v[key]:0);
  const mx=Math.max(...vals,1)*1.05;
  let rows=`<div class="wr"><span class="lb"><b>理論值</b></span><div class="trk"><div class="bar" style="left:0;width:${vals[0]/mx*100}%;background:var(--dark)"></div></div><span class="val">${f1(vals[0])}</span></div>`;
@@ -292,7 +301,7 @@ vbox.addEventListener('input',e=>{const box=e.target.closest('.v');if(!box)retur
  if(f==='name'){v.name=e.target.value;render();return}
  if(f==='val'){v.val=e.target.type==='number'?+e.target.value:e.target.value;render();return}
  if(f==='cat'){v.cat=e.target.value;all();return}
- if(f==='type'){v.type=e.target.value;v.claim=v.type==='stop'||v.type==='extra';v.val=v.type==='stop'?[]:['portclose','lastdep'].includes(v.type)?'16:00':v.type==='sitestart'?'08:00':0;all()}});
+ if(f==='type'){v.type=e.target.value;v.claim=v.type==='stop'||v.type==='extra'||v.type==='dates';v.val=v.type==='dates'?'':v.type==='stop'?[]:['portclose','lastdep'].includes(v.type)?'16:00':v.type==='sitestart'?'08:00':0;all()}});
 vbox.addEventListener('click',e=>{const box=e.target.closest('.v');if(!box)return;const i=+box.dataset.i;
  if(e.target.closest('[data-more]')){S.vars[i].open=!S.vars[i].open;box.classList.toggle('open');save();return}
  if(e.target.dataset.del!==undefined){S.vars.splice(i,1);all();return}
