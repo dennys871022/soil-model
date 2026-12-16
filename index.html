@@ -185,6 +185,11 @@ function dateCount(val){let n=0;const seen=new Set();
  for(const t of String(val||'').split(/[,，、\s]+/)){if(!t)continue;const m=t.match(/^(?:(\d{4})\/)?(\d{1,2})\/(\d{1,2})(半)?$/);if(!m)continue;
   const d=new Date(+(m[1]||2026),+m[2]-1,+m[3]),k=d.toDateString();if(seen.has(k)||d.getDay()===0)continue;seen.add(k);n+=m[4]?0.5:1}
  return n}
+function claimMonths(vars){const ms=new Set();
+ for(const v of vars)if(v.type==='dates'&&v.claim)for(const t of String(v.val||'').split(/[,，、\s]+/)){const m=t.match(/^(?:(\d{4})\/)?(\d{1,2})\/(\d{1,2})(半)?$/);if(!m)continue;const d=new Date(+(m[1]||2026),+m[2]-1,+m[3]);if(d.getDay()===0)continue;ms.add(d.getFullYear()*12+d.getMonth())}
+ const a=[...ms].sort((x,y)=>x-y);if(!a.length)return '';const g=[];let st=a[0],pv=a[0];
+ for(const x of a.slice(1).concat([null])){if(x!==null&&x===pv+1){pv=x;continue}g.push(st===pv?`${st%12+1}`:`${st%12+1}–${pv%12+1}`);if(x!==null){st=pv=x}}
+ return '計算 '+g.join('、')+' 月'}
 function params(vars){
  const b=S.base;const p={start:tm(b.start),lastdep:tm(b.lastdep),head:+b.head,drive:+b.drive,queue:+b.queue,unload:+b.unload,portopen:tm(b.portopen),portclose:tm(b.portclose),wait:0,mult:1,add:0,factor:1,stop:new Set(),extra:0,stopN:new Set(),extraN:0,dd:0,ddN:0};
  for(const v of vars){
@@ -257,7 +262,7 @@ function render(){hdr();
  <div class="k"><span>每天車次（理論 ${f1(base.trips)}）</span><b>${f1(cur.trips)}</b><i class="${dT<0?'dn':'up'}">${sg(dT)}%</i></div>
  <div class="k"><span>每天出土量</span><b>${Math.round(cur.trips*b.per).toLocaleString()} m³</b><i class="x">理論 ${Math.round(base.trips*b.per).toLocaleString()} m³</i></div>
  <div class="k"><span>1 階工期（理論 ${f1(base.days)} 天）</span><b>${f1(cur.days)} 天</b><i class="${dD>0?'dn':'up'}">${sg(dD)} 天</i></div>
- <div class="k"><span>依公文停收可免計（只算有公文的，週日不計）</span><b style="color:#86efac">${f1(claim)} 天</b></div>
+ <div class="k"><span>依公文停收可免計（只算有公文的，週日不計）</span><b style="color:#86efac">${f1(claim)} 天</b><i class="x">${claimMonths(act)||'沒有勾公文停收'}</i></div>
  <div class="k"><span>需向業主爭取</span><b style="color:#ff8a80">${f1(neg)} 天</b><i class="x">延長 ${f1(dD)} − 免計 ${f1(claim)}</i></div>`;
 
  document.getElementById('mini').innerHTML=`<div>每天車次<b>${f1(cur.trips)}</b></div><div>工期<b>${f1(cur.days)}天</b></div><div>免計<b style="color:#86efac">${f1(claim)}</b></div><div>需爭取<b style="color:#ff8a80">${f1(neg)}</b></div>`;

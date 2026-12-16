@@ -163,7 +163,8 @@ def show(page_key, html):
 
 editor = bool(st.session_state.get("editor"))
 PAGES = ["每日出土量變因試算", "出土變因日曆模擬"]
-page = st.radio("頁面", PAGES, horizontal=True, label_visibility="collapsed") if editor else PAGES[0]
+SHOW_CALENDAR = False  # 日曆版先隱藏（編輯模式也不顯示）；要恢復改成 True
+page = st.radio("頁面", PAGES, horizontal=True, label_visibility="collapsed") if (editor and SHOW_CALENDAR) else PAGES[0]
 
 if page == PAGES[0]:
     show("trial", (HERE / "index.html").read_text(encoding="utf-8"))
