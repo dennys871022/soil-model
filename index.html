@@ -142,8 +142,8 @@ const DEF_VARS=[
  {name:'11/16 15:00 前出場',type:'lastdep',val:'15:00',cat:'政策',on:true},
  {name:'港區平時壅塞（政策前就有）',type:'wait',val:19,cat:'非政策',on:true},
  {name:'政策後排隊增加',type:'wait',val:42,cat:'政策',on:true},
- {name:'11/1–15 車號尾碼分流',type:'fleetpct',val:-25,cat:'政策',on:false},
- {name:'11/16 起車號尾碼分流',type:'fleetpct',val:-33,cat:'政策',on:true},
+ {name:'11/1–15 車號尾碼分流',type:'fleetpct',val:-25,cat:'政策',on:false,group:'tail'},
+ {name:'11/16 起車號尾碼分流',type:'fleetpct',val:-33,cat:'政策',on:true,group:'tail'},
  {name:'宜蘭車隊進場（11/10 起）',type:'fleetadd',val:9,cat:'對策',on:true},
  {name:'附近居民抗議 8:00 開工',type:'sitestart',val:'08:00',cat:'其他',on:true}];
 const clone=o=>JSON.parse(JSON.stringify(o));
@@ -154,6 +154,8 @@ if(S.base.claimFix===undefined)S.base.claimFix=41.5;
 if(!S.mig5){S.mig5=1;if(S.base.claimFix===41.5)S.base.claimFix=58.5;if(!S.vars.some(v=>/額滿/.test(v.name))){const k=S.vars.findIndex(v=>/颱風/.test(v.name))+1||S.vars.length;S.vars.splice(k,0,{name:'12/21–31 收容額滿暫停（歲修）',type:'extra',val:11,cat:'政策',on:true,claim:true,id:'v'+Date.now()})}}
 if(!Array.isArray(S.base.workdays))S.base.workdays=[1,2,3,4,5,6,0];
 if(!S.mig6){S.mig6=1;if(S.base.claimFix===58.5)S.base.claimFix=41.5}
+S.vars.forEach(v=>{if(!v.group&&/車號尾碼分流/.test(v.name))v.group='tail'});
+{const g=S.vars.filter(v=>v.group==='tail'&&v.on);g.slice(0,-1).forEach(v=>v.on=false)}
 if(!S.mig7){S.mig7=1;const OLD=/^(9\/1 假日停收|10\/1 週五六日停收|11月 收容調節停收|颱風、國定假日停收|12\/21–31 收容額滿暫停（歲修）)$/;
  const isOld=v=>v.type!=='dates'&&OLD.test(v.name);const k=Math.max(0,S.vars.findIndex(isOld));S.vars=S.vars.filter(v=>!isOld(v));
  if(!S.vars.some(v=>v.type==='dates'))S.vars.splice(k,0,...clone(DEF_VARS.filter(v=>v.type==='dates')).map((v,i)=>Object.assign(v,{id:'d'+Date.now()+i})));S.base.workdays=[1,2,3,4,5,6,0]}
@@ -301,7 +303,7 @@ document.getElementById('base').addEventListener('input',e=>{const k=e.target.da
 const vbox=document.getElementById('vars');
 vbox.addEventListener('input',e=>{const box=e.target.closest('.v');if(!box)return;const v=S.vars[+box.dataset.i],f=e.target.dataset.f;
  if(e.target.dataset.wd!==undefined){v.val=[...box.querySelectorAll('[data-wd]')].filter(x=>x.checked).map(x=>+x.dataset.wd);render();return}
- if(f==='on'){v.on=e.target.checked;box.classList.toggle('off',!v.on);render();return}
+ if(f==='on'){v.on=e.target.checked;if(v.on&&v.group){let ch=false;S.vars.forEach(o=>{if(o!==v&&o.group===v.group&&o.on){o.on=false;ch=true}});if(ch){all();return}}box.classList.toggle('off',!v.on);render();return}
  if(f==='claim'){v.claim=e.target.checked;render();return}
  if(f==='name'){v.name=e.target.value;render();return}
  if(f==='val'){v.val=e.target.type==='number'?+e.target.value:e.target.value;render();return}
